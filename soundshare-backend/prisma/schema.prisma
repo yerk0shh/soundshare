@@ -1,0 +1,264 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                BigInt              @id @default(autoincrement())
+  username          String              @unique @db.VarChar(40)
+  email             String              @unique @db.VarChar(120)
+  passwordHash      String              @map("password_hash") @db.VarChar(255)
+  role              String              @default("USER") @db.VarChar(20)
+  avatarUrl         String?             @map("avatar_url") @db.VarChar(500)
+  bio               String?             @db.VarChar(300)
+  emailVerified     Boolean             @default(false) @map("email_verified")
+  verificationToken String?             @map("verification_token") @db.VarChar(128)
+  ghostModeUntil    DateTime?           @map("ghost_mode_until")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  refreshTokens     RefreshToken[]
+  tracks            Track[]             @relation("TrackCreator")
+  library           UserTrack[]
+  playlists         Playlist[]
+  posts             Post[]
+  comments          Comment[]
+  history           ListeningHistory[]
+  following         Follow[]            @relation("Follower")
+  followers         Follow[]            @relation("Following")
+  artistRequest     ArtistRequest?
+  artistProfile     Artist?
+  artistFollows     ArtistFollow[]
+  reactions         Reaction[]
+  blockedBy         Block[]             @relation("Blocker")
+  blocking          Block[]             @relation("Blocked")
+  passwordResets    PasswordResetToken[]
+  weeklyRecaps      WeeklyRecap[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  tokenHash String   @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime @map("expires_at")
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model Artist {
+  id        BigInt   @id @default(autoincrement())
+  name      String   @unique @db.VarChar(120)
+  userId    BigInt?  @unique @map("user_id")
+  avatarUrl String?  @map("avatar_url") @db.VarChar(500)
+  bio       String?  @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  tracks    Track[]
+  albums    Album[]
+  followers ArtistFollow[]
+
+  @@map("artists")
+}
+
+model Album {
+  id        BigInt   @id @default(autoincrement())
+  title     String   @db.VarChar(120)
+  artistId  BigInt   @map("artist_id")
+  coverUrl  String?  @map("cover_url") @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  tracks    Track[]
+
+  @@map("albums")
+}
+
+model ArtistRequest {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt   @unique @map("user_id")
+  artistName String   @db.VarChar(120) @map("artist_name")
+  bio        String?  @db.VarChar(500)
+  status     String   @default("pending") @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("artist_requests")
+}
+
+model Track {
+  id        BigInt             @id @default(autoincrement())
+  title     String             @db.VarChar(120)
+  artist    String             @db.VarChar(120)
+  album     String?            @db.VarChar(120)
+  audioUrl  String?            @map("audio_url") @db.VarChar(500)
+  coverUrl  String?            @map("cover_url") @db.VarChar(500)
+  genre     String?            @db.VarChar(80)
+  artistId  BigInt?            @map("artist_id")
+  albumId   BigInt?            @map("album_id")
+  createdBy BigInt?            @map("created_by")
+  createdAt DateTime           @default(now()) @map("created_at")
+  artistRef Artist?            @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  albumRef  Album?             @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  creator   User?              @relation("TrackCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  libraries UserTrack[]
+  playlists PlaylistTrack[]
+  posts     Post[]
+  history   ListeningHistory[]
+  reactions Reaction[]
+
+  @@map("tracks")
+}
+
+model UserTrack {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  trackId   BigInt   @map("track_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, trackId])
+  @@map("user_tracks")
+}
+
+model Playlist {
+  id        BigInt          @id @default(autoincrement())
+  name      String          @db.VarChar(80)
+  coverUrl  String?         @map("cover_url") @db.VarChar(500)
+  userId    BigInt          @map("user_id")
+  createdAt DateTime        @default(now()) @map("created_at")
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks    PlaylistTrack[]
+
+  @@map("playlists")
+}
+
+model PlaylistTrack {
+  id         BigInt   @id @default(autoincrement())
+  playlistId BigInt   @map("playlist_id")
+  trackId    BigInt   @map("track_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, trackId])
+  @@map("playlist_tracks")
+}
+
+model Post {
+  id        BigInt    @id @default(autoincrement())
+  content   String    @db.VarChar(500)
+  imageUrl  String?   @map("image_url") @db.VarChar(500)
+  userId    BigInt    @map("user_id")
+  trackId   BigInt?   @map("track_id")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track?    @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  comments  Comment[]
+
+  @@map("posts")
+}
+
+model Comment {
+  id        BigInt   @id @default(autoincrement())
+  content   String   @db.VarChar(300)
+  postId    BigInt   @map("post_id")
+  userId    BigInt   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+model ListeningHistory {
+  id       BigInt   @id @default(autoincrement())
+  userId   BigInt   @map("user_id")
+  trackId  BigInt   @map("track_id")
+  playedAt DateTime @default(now()) @map("played_at")
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track    Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@map("listening_history")
+}
+
+model Follow {
+  id          BigInt   @id @default(autoincrement())
+  followerId  BigInt   @map("follower_id")
+  followingId BigInt   @map("following_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@map("follows")
+}
+
+model ArtistFollow {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  artistId  BigInt   @map("artist_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, artistId])
+  @@map("artist_follows")
+}
+
+model PasswordResetToken {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  tokenHash String   @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime @map("expires_at")
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}
+
+model Reaction {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  trackId   BigInt   @map("track_id")
+  emoji     String   @db.VarChar(10)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, trackId])
+  @@map("reactions")
+}
+
+model Block {
+  id        BigInt   @id @default(autoincrement())
+  blockerId BigInt   @map("blocker_id")
+  blockedId BigInt   @map("blocked_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@map("blocks")
+}
+
+model WeeklyRecap {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt   @map("user_id")
+  weekStart  DateTime @map("week_start")
+  topTracks  Json     @default("[]") @map("top_tracks")
+  topArtists Json     @default("[]") @map("top_artists")
+  totalPlays Int      @default(0) @map("total_plays")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@map("weekly_recaps")
+}

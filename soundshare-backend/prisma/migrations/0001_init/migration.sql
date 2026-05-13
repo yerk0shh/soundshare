@@ -1,0 +1,87 @@
+CREATE TABLE "users" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "username" VARCHAR(40) NOT NULL UNIQUE,
+  "email" VARCHAR(120) NOT NULL UNIQUE,
+  "password_hash" VARCHAR(255) NOT NULL,
+  "role" VARCHAR(20) NOT NULL DEFAULT 'USER',
+  "avatar_url" VARCHAR(500),
+  "bio" VARCHAR(300),
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "refresh_tokens" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "user_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "token_hash" VARCHAR(128) NOT NULL UNIQUE,
+  "expires_at" TIMESTAMP(3) NOT NULL,
+  "revoked" BOOLEAN NOT NULL DEFAULT false,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "tracks" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "title" VARCHAR(120) NOT NULL,
+  "artist" VARCHAR(120) NOT NULL,
+  "album" VARCHAR(120),
+  "audio_url" VARCHAR(500),
+  "cover_url" VARCHAR(500),
+  "genre" VARCHAR(80),
+  "created_by" BIGINT REFERENCES "users"("id"),
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "user_tracks" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "user_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "track_id" BIGINT NOT NULL REFERENCES "tracks"("id") ON DELETE CASCADE,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE ("user_id", "track_id")
+);
+
+CREATE TABLE "playlists" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "name" VARCHAR(80) NOT NULL,
+  "cover_url" VARCHAR(500),
+  "user_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "playlist_tracks" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "playlist_id" BIGINT NOT NULL REFERENCES "playlists"("id") ON DELETE CASCADE,
+  "track_id" BIGINT NOT NULL REFERENCES "tracks"("id") ON DELETE CASCADE,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE ("playlist_id", "track_id")
+);
+
+CREATE TABLE "posts" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "content" VARCHAR(500) NOT NULL,
+  "image_url" VARCHAR(500),
+  "user_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "track_id" BIGINT REFERENCES "tracks"("id") ON DELETE SET NULL,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "comments" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "content" VARCHAR(300) NOT NULL,
+  "post_id" BIGINT NOT NULL REFERENCES "posts"("id") ON DELETE CASCADE,
+  "user_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "listening_history" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "user_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "track_id" BIGINT NOT NULL REFERENCES "tracks"("id") ON DELETE CASCADE,
+  "played_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "follows" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "follower_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "following_id" BIGINT NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE ("follower_id", "following_id")
+);

@@ -1,0 +1,27 @@
+# Environment - NEVER commit secrets
+.env
+.env.local
+.env.production
+
+# Dependencies
+node_modules/
+
+# Uploads
+uploads/
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+
+# Java/Spring Boot dead code (legacy)
+pom.xml
+src/main/
+target/

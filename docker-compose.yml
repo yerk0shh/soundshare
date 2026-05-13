@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: soundshare
+      POSTGRES_USER: soundshare
+      POSTGRES_PASSWORD: soundshare
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soundshare -d soundshare"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build: ./soundshare-backend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://soundshare:soundshare@db:5432/soundshare?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: soundshare-jwt-secret-2026-production-key
+      JWT_ACCESS_MINUTES: 15
+      JWT_REFRESH_DAYS: 7
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5174}
+      ADMIN_INVITE_CODE: ${ADMIN_INVITE_CODE:-soundshare-admin-2026}
+      SMTP_HOST: sandbox.smtp.mailtrap.io
+      SMTP_PORT: 587
+      SMTP_SECURE: false
+      SMTP_USER: 54c2b96e8ff1e1
+      SMTP_PASS: c2cff7c044773f
+      SMTP_FROM: noreply@soundshare.app
+      APP_URL: http://localhost:3001
+    ports:
+      - "3001:3001"
+    volumes:
+      - uploads_data:/app/uploads 
+    command: sh -c "npx prisma migrate deploy && node src/server.js"
+
+  frontend:
+    build: ./soundshare-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5174:80"
+
+volumes:
+  postgres_data:
+  uploads_data:

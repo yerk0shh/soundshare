@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  test:
+    name: Lint, Unit Tests & Docker Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: soundshare_test
+          POSTGRES_USER: soundshare
+          POSTGRES_PASSWORD: soundshare
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U soundshare -d soundshare_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: soundshare-backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: soundshare-backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Run migrations
+        env:
+          DATABASE_URL: postgresql://soundshare:soundshare@localhost:5432/soundshare_test
+        run: npx prisma migrate deploy
+
+      - name: Unit tests
+        env:
+          DATABASE_URL: postgresql://soundshare:soundshare@localhost:5432/soundshare_test
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: ci-test-secret-at-least-32-characters-long
+          JWT_ACCESS_MINUTES: "15"
+          JWT_REFRESH_DAYS: "7"
+          CORS_ALLOWED_ORIGINS: http://localhost:5174
+          ADMIN_INVITE_CODE: soundshare-admin-2026
+          NODE_ENV: test
+        run: npm test
+
+      - name: Docker build
+        working-directory: .
+        run: docker build -t soundshare-backend:ci ./soundshare-backend

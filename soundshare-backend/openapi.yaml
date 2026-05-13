@@ -1,0 +1,1034 @@
+openapi: 3.0.3
+info:
+  title: SoundShare API
+  version: 2.0.0
+  description: Node.js Express API with JWT auth, refresh token logout, RBAC, Prisma, and PostgreSQL.
+servers:
+  - url: http://localhost:28080
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    UserProfile:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        username: { type: string, example: aya }
+        email: { type: string, example: aya@mail.com }
+        role: { type: string, enum: [USER, ADMIN, ARTIST], example: USER }
+        avatarUrl: { type: string, nullable: true, example: null }
+        bio: { type: string, nullable: true, example: music lover }
+    AuthResponse:
+      type: object
+      properties:
+        accessToken: { type: string, example: eyJhbGc... }
+        refreshToken: { type: string, example: 6a7b8c9d... }
+        user: { $ref: '#/components/schemas/UserProfile' }
+    Track:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        title: { type: string, example: Golden }
+        artist: { type: string, example: Aruzhan }
+        album: { type: string, nullable: true, example: Steppe }
+        audioUrl: { type: string, nullable: true, example: /files/demo.mp3 }
+        coverUrl: { type: string, nullable: true, example: /files/cover.jpg }
+        genre: { type: string, nullable: true, example: Pop }
+    CursorPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Track' }
+        nextCursor: { type: integer, nullable: true, example: 20 }
+    Playlist:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: Road trip }
+        coverUrl: { type: string, nullable: true }
+        userId: { type: integer, example: 1 }
+        createdAt: { type: string, format: date-time }
+    Post:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        content: { type: string, example: This track is on repeat }
+        imageUrl: { type: string, nullable: true }
+        userId: { type: integer }
+        trackId: { type: integer, nullable: true }
+        createdAt: { type: string, format: date-time }
+    ApiError:
+      type: object
+      properties:
+        error: { type: string, example: Invalid email or password }
+
+paths:
+  /api/auth/register:
+    post:
+      security: []
+      tags: [Auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, password]
+              properties:
+                username: { type: string, minLength: 3, maxLength: 40, example: aya }
+                email: { type: string, format: email, example: aya@mail.com }
+                password: { type: string, minLength: 8, example: Pass12345 }
+                role: { type: string, enum: [USER, ADMIN], default: USER }
+                adminInviteCode: { type: string }
+      responses:
+        "201":
+          description: Registered — returns tokens and user profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        "409":
+          description: Email or username already taken
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        "429":
+          description: Rate limit exceeded (5 attempts/min)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+
+  /api/auth/login:
+    post:
+      security: []
+      tags: [Auth]
+      summary: Login and receive JWT access and refresh tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: aya@mail.com }
+                password: { type: string, example: Pass12345 }
+      responses:
+        "200":
+          description: Authenticated — returns tokens and user profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        "429":
+          description: Rate limit exceeded (5 attempts/min)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+
+  /api/auth/refresh:
+    post:
+      security: []
+      tags: [Auth]
+      summary: Exchange a valid refresh token for a new access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, example: 6a7b8c9d... }
+      responses:
+        "200":
+          description: New access token issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        "401":
+          description: Invalid or revoked refresh token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+
+  /api/auth/logout:
+    post:
+      security: []
+      tags: [Auth]
+      summary: Revoke refresh token (logout)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        "204": { description: Logged out successfully }
+
+  /api/users/me:
+    get:
+      tags: [Users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        "401":
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+    put:
+      tags: [Users]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username: { type: string, minLength: 3, maxLength: 40 }
+                email: { type: string, format: email }
+                avatarUrl: { type: string, nullable: true }
+                bio: { type: string, maxLength: 300, nullable: true }
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        "401": { description: Unauthorized }
+        "409": { description: Username or email already taken }
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: List all users (ADMIN only)
+      responses:
+        "200":
+          description: Array of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UserProfile' }
+        "401": { description: Unauthorized }
+        "403":
+          description: Forbidden — ADMIN role required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+
+  /api/tracks:
+    get:
+      security: []
+      tags: [Tracks]
+      summary: Cursor-paginated track catalog
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: integer, default: 0 }
+          description: Last seen track id — returns tracks with id > cursor
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20, maximum: 200 }
+        - in: query
+          name: q
+          schema: { type: string }
+          description: Search by title or artist
+      responses:
+        "200":
+          description: Cursor page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CursorPage' }
+    post:
+      tags: [Tracks]
+      summary: Create a track (ADMIN only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, artist]
+              properties:
+                title: { type: string, example: Golden }
+                artist: { type: string, example: Aruzhan }
+                album: { type: string, nullable: true }
+                audioUrl: { type: string, nullable: true }
+                coverUrl: { type: string, nullable: true }
+                genre: { type: string, nullable: true }
+      responses:
+        "201":
+          description: Created track
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Track' }
+        "401": { description: Unauthorized }
+        "403": { description: ADMIN role required }
+
+  /api/tracks/{id}/library:
+    post:
+      tags: [Tracks]
+      summary: Add track to my library
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204": { description: Added to library }
+        "401": { description: Unauthorized }
+        "404": { description: Track not found }
+        "409": { description: Already in library }
+
+  /api/playlists:
+    get:
+      tags: [Playlists]
+      summary: List my playlists
+      responses:
+        "200":
+          description: Array of playlists
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Playlist' }
+        "401": { description: Unauthorized }
+    post:
+      tags: [Playlists]
+      summary: Create a playlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 80, example: Road trip }
+                coverUrl: { type: string, nullable: true }
+      responses:
+        "201":
+          description: Created playlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playlist' }
+        "401": { description: Unauthorized }
+
+  /api/posts:
+    get:
+      security: []
+      tags: [Posts]
+      summary: Social feed
+      responses:
+        "200":
+          description: Array of posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Post' }
+    post:
+      tags: [Posts]
+      summary: Create a post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, maxLength: 500, example: This track is on repeat }
+                imageUrl: { type: string, nullable: true }
+                trackId: { type: integer, nullable: true }
+      responses:
+        "201":
+          description: Created post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        "401": { description: Unauthorized }
+
+  /api/history/play:
+    post:
+      tags: [History]
+      summary: Record a play event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trackId]
+              properties:
+                trackId: { type: integer, example: 1 }
+      responses:
+        "204": { description: Play event recorded }
+        "401": { description: Unauthorized }
+        "404": { description: Track not found }
+
+  /api/history/stats:
+    get:
+      tags: [History]
+      summary: Listening stats — recent and top tracks
+      responses:
+        "200":
+          description: Stats object
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recent:
+                    type: array
+                    items: { $ref: '#/components/schemas/Track' }
+                  top:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        trackId: { type: integer }
+                        title: { type: string }
+                        artist: { type: string }
+                        count: { type: integer }
+        "401": { description: Unauthorized }
+
+  /api/social/suggestions:
+    get:
+      tags: [Social]
+      summary: Suggested users to follow
+      responses:
+        "200":
+          description: Array of user profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UserProfile' }
+        "401": { description: Unauthorized }
+
+  /api/artists:
+    get:
+      security: []
+      tags: [Artists]
+      summary: List admin-created artist profiles
+      responses:
+        "200": { description: Artists catalog }
+    post:
+      tags: [Artists]
+      summary: Create artist profile and optionally bind it to a user (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Aigerim Waves }
+                bio: { type: string, nullable: true, example: Indie pop artist from Almaty }
+                userId: { type: integer, nullable: true, example: 3 }
+      responses:
+        "201": { description: Artist created }
+        "403": { description: ADMIN role required }
+
+  /api/artists/me/profile:
+    get:
+      tags: [Artists]
+      summary: Current artist studio profile with tracks and albums
+      responses:
+        "200": { description: Artist profile }
+        "403": { description: ARTIST role required }
+
+  /api/artists/{id}:
+    get:
+      security: []
+      tags: [Artists]
+      summary: Read one artist by id with tracks and albums
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Artist profile }
+        "404": { description: Artist not found }
+    put:
+      tags: [Artists]
+      summary: Update artist profile (ADMIN or owning ARTIST)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Aigerim Waves }
+                bio: { type: string, nullable: true }
+                userId: { type: integer, nullable: true }
+      responses:
+        "200": { description: Artist updated }
+    delete:
+      tags: [Artists]
+      summary: Delete artist profile (ADMIN)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204": { description: Deleted }
+
+  /api/artists/{id}/avatar:
+    post:
+      tags: [Artists]
+      summary: Upload artist avatar image
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar: { type: string, format: binary }
+      responses:
+        "200": { description: Avatar uploaded }
+
+  /api/artists/{id}/follow:
+    post:
+      tags: [Artists]
+      summary: Follow artist
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204": { description: Followed }
+    delete:
+      tags: [Artists]
+      summary: Unfollow artist
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204": { description: Unfollowed }
+
+  /api/albums:
+    get:
+      security: []
+      tags: [Albums]
+      summary: List albums, optionally by artistId
+      parameters:
+        - in: query
+          name: artistId
+          schema: { type: integer }
+      responses:
+        "200": { description: Album list }
+    post:
+      tags: [Albums]
+      summary: Create album (ADMIN or owning ARTIST)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, artistId]
+              properties:
+                title: { type: string, example: First Light }
+                artistId: { type: integer, example: 1 }
+                coverUrl: { type: string, nullable: true }
+      responses:
+        "201": { description: Album created }
+
+  /api/albums/upload:
+    post:
+      tags: [Albums]
+      summary: Create album with uploaded cover
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, artistId]
+              properties:
+                title: { type: string }
+                artistId: { type: integer }
+                cover: { type: string, format: binary }
+      responses:
+        "201": { description: Album created }
+
+  /api/albums/{id}:
+    get:
+      security: []
+      tags: [Albums]
+      summary: Read one album with tracks
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Album }
+    put:
+      tags: [Albums]
+      summary: Update album
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Album updated }
+    delete:
+      tags: [Albums]
+      summary: Delete album
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204": { description: Deleted }
+
+  /api/tracks/upload:
+    post:
+      tags: [Tracks]
+      summary: Upload track audio and optional cover (ADMIN or ARTIST)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, audio]
+              properties:
+                title: { type: string }
+                artist: { type: string }
+                artistId: { type: integer }
+                albumId: { type: integer }
+                genre: { type: string }
+                audio: { type: string, format: binary }
+                cover: { type: string, format: binary }
+      responses:
+        "201": { description: Track uploaded }
+
+  /api/tracks/{id}/files:
+    put:
+      tags: [Tracks]
+      summary: Replace track audio and/or cover file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                genre: { type: string }
+                audio: { type: string, format: binary }
+                cover: { type: string, format: binary }
+      responses:
+        "200": { description: Track updated }
+
+  /api/posts/upload:
+    post:
+      tags: [Posts]
+      summary: Create post with uploaded image
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string }
+                image: { type: string, format: binary }
+                trackId: { type: integer }
+      responses:
+        "201": { description: Post created }
+
+  /api/auth/verify-email:
+    get:
+      tags: [Auth]
+      summary: Verify email address via token
+      security: []
+      parameters:
+        - in: query
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Email verified successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "Email verified. You can now log in." }
+        '400':
+          description: Invalid or expired token
+
+  /api/auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Resend verification email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, example: user@example.com }
+      responses:
+        '200':
+          description: Verification email sent if account exists
+
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, example: user@example.com }
+      responses:
+        '200':
+          description: Reset email sent if account exists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "If that account exists, a reset link has been sent." }
+
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password with token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, example: abc123token }
+                newPassword: { type: string, minLength: 8, example: NewPassword1 }
+      responses:
+        '200':
+          description: Password reset successfully
+        '400':
+          description: Invalid or expired token
+
+  /api/social/activity/{trackId}/react:
+    post:
+      tags: [Social]
+      summary: React to a track in the activity feed
+      parameters:
+        - in: path
+          name: trackId
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emoji]
+              properties:
+                emoji: { type: string, example: "🔥" }
+      responses:
+        '200':
+          description: Reaction saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trackId: { type: integer }
+                  emoji: { type: string }
+    delete:
+      tags: [Social]
+      summary: Remove reaction from a track
+      parameters:
+        - in: path
+          name: trackId
+          required: true
+          schema: { type: integer }
+      responses:
+        '204':
+          description: Reaction removed
+
+  /api/social/activity/{trackId}/reactions:
+    get:
+      tags: [Social]
+      summary: Get all reactions on a track
+      parameters:
+        - in: path
+          name: trackId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: List of reactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    username: { type: string }
+                    avatarUrl: { type: string, nullable: true }
+                    emoji: { type: string }
+
+  /api/social/compatibility/{userId}:
+    get:
+      tags: [Social]
+      summary: Get music taste compatibility with another user
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Compatibility result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  compatibility: { type: integer, example: 72, description: "% overlap in top artists" }
+                  sharedArtists: { type: array, items: { type: string } }
+                  totalMyArtists: { type: integer }
+                  totalTheirArtists: { type: integer }
+
+  /api/social/block/{userId}:
+    post:
+      tags: [Social]
+      summary: Block a user
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: integer }
+      responses:
+        '204':
+          description: User blocked
+    delete:
+      tags: [Social]
+      summary: Unblock a user
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: integer }
+      responses:
+        '204':
+          description: User unblocked
+
+  /api/social/blocks:
+    get:
+      tags: [Social]
+      summary: List blocked users
+      responses:
+        '200':
+          description: List of blocked users
+
+  /api/users/me/ghost-mode:
+    patch:
+      tags: [Users]
+      summary: Enable or disable ghost mode (hides listening activity for 1 hour)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enable: { type: boolean, default: true, example: true }
+      responses:
+        '200':
+          description: Ghost mode updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ghostModeUntil: { type: string, format: date-time, nullable: true }
+
+  /api/users/me/recap:
+    get:
+      tags: [Users]
+      summary: Get current week's listening recap
+      responses:
+        '200':
+          description: Weekly recap data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  weekStart: { type: string, format: date-time }
+                  totalPlays: { type: integer }
+                  topTracks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        title: { type: string }
+                        artist: { type: string }
+                        count: { type: integer }
+                  topArtists:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        artist: { type: string }
+                        count: { type: integer }
+
+  /api/social/follow/{userId}:
+    post:
+      tags: [Social]
+      summary: Follow a user
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: integer }
+      responses:
+        '204':
+          description: Now following
+        '403':
+          description: User is blocked
+        '409':
+          description: Cannot follow yourself
+    delete:
+      tags: [Social]
+      summary: Unfollow a user
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: integer }
+      responses:
+        '204':
+          description: Unfollowed
+
+  /api/social/following:
+    get:
+      tags: [Social]
+      summary: List users you are following
+      responses:
+        '200':
+          description: Following list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    username: { type: string }
+                    avatarUrl: { type: string, nullable: true }
+                    bio: { type: string, nullable: true }
+
+  /api/social/activity:
+    get:
+      tags: [Social]
+      summary: Friends' listening activity feed (cursor-paginated, ghost-mode-aware)
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20, maximum: 50 }
+        - in: query
+          name: cursor
+          schema: { type: integer }
+          description: ID of last item from previous page
+      responses:
+        '200':
+          description: Paginated activity feed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        username: { type: string }
+                        avatarUrl: { type: string, nullable: true }
+                        trackId: { type: integer }
+                        title: { type: string }
+                        artist: { type: string }
+                        audioUrl: { type: string, nullable: true }
+                        coverUrl: { type: string, nullable: true }
+                        playedAt: { type: string, format: date-time }
+                        myReaction: { type: string, nullable: true, example: "🔥" }
+                  nextCursor: { type: integer, nullable: true }

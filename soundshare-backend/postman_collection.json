@@ -1,0 +1,91 @@
+{
+  "info": {
+    "name": "SoundShare Production Defense API",
+    "description": "Complete auth, admin, artist, tracks, albums, posts, playlists, social, and history requests for Postman defense. Set baseUrl=http://localhost:28080, accessToken after login, refreshToken after login.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:28080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "userId", "value": "1" },
+    { "key": "artistId", "value": "1" },
+    { "key": "albumId", "value": "1" },
+    { "key": "trackId", "value": "1" },
+    { "key": "postId", "value": "1" },
+    { "key": "commentId", "value": "1" },
+    { "key": "playlistId", "value": "1" }
+  ],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        { "name": "Register User", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/register", "body": { "mode": "raw", "raw": "{\n  \"username\": \"demo_user\",\n  \"email\": \"demo.user@example.com\",\n  \"password\": \"Pass12345\"\n}" } } },
+        { "name": "Register Admin With Invite", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/register", "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin_user\",\n  \"email\": \"admin@example.com\",\n  \"password\": \"Pass12345\",\n  \"role\": \"ADMIN\",\n  \"adminInviteCode\": \"CHANGE_ME\"\n}" } } },
+        { "name": "Login", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.collectionVariables.set('accessToken', body.accessToken);", "pm.collectionVariables.set('refreshToken', body.refreshToken);", "pm.collectionVariables.set('userId', body.user.id);"] } }], "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/login", "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo.user@example.com\",\n  \"password\": \"Pass12345\"\n}" } } },
+        { "name": "Refresh Token", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/refresh", "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" } } },
+        { "name": "Logout", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/auth/logout", "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" } } }
+      ]
+    },
+    {
+      "name": "Users and Admin",
+      "item": [
+        { "name": "Me", "request": { "method": "GET", "url": "{{baseUrl}}/api/users/me" } },
+        { "name": "Update Me", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/users/me", "body": { "mode": "raw", "raw": "{\n  \"username\": \"demo_user\",\n  \"email\": \"demo.user@example.com\",\n  \"bio\": \"I share daily music finds\"\n}" } } },
+        { "name": "Upload My Avatar", "request": { "method": "POST", "url": "{{baseUrl}}/api/users/me/avatar", "body": { "mode": "formdata", "formdata": [{ "key": "avatar", "type": "file", "src": "" }] } } },
+        { "name": "Admin List Users", "request": { "method": "GET", "url": "{{baseUrl}}/api/users" } },
+        { "name": "Admin Get User", "request": { "method": "GET", "url": "{{baseUrl}}/api/users/{{userId}}" } },
+        { "name": "Admin Grant Artist Role", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/users/{{userId}}/role", "body": { "mode": "raw", "raw": "{\n  \"role\": \"ARTIST\",\n  \"artistName\": \"Demo Artist\",\n  \"bio\": \"Artist profile created by admin\"\n}" } } },
+        { "name": "Admin Delete User", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/users/{{userId}}" } }
+      ]
+    },
+    {
+      "name": "Artists",
+      "item": [
+        { "name": "List Artists", "request": { "method": "GET", "url": "{{baseUrl}}/api/artists" } },
+        { "name": "Create Artist", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/artists", "body": { "mode": "raw", "raw": "{\n  \"name\": \"Demo Artist\",\n  \"bio\": \"Independent electronic artist\",\n  \"userId\": {{userId}}\n}" } } },
+        { "name": "Artist Studio Profile", "request": { "method": "GET", "url": "{{baseUrl}}/api/artists/me/profile" } },
+        { "name": "Get Artist", "request": { "method": "GET", "url": "{{baseUrl}}/api/artists/{{artistId}}" } },
+        { "name": "Update Artist", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/artists/{{artistId}}", "body": { "mode": "raw", "raw": "{\n  \"name\": \"Demo Artist Updated\",\n  \"bio\": \"Updated artist bio\"\n}" } } },
+        { "name": "Upload Artist Avatar", "request": { "method": "POST", "url": "{{baseUrl}}/api/artists/{{artistId}}/avatar", "body": { "mode": "formdata", "formdata": [{ "key": "avatar", "type": "file", "src": "" }] } } },
+        { "name": "Follow Artist", "request": { "method": "POST", "url": "{{baseUrl}}/api/artists/{{artistId}}/follow" } },
+        { "name": "Unfollow Artist", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/artists/{{artistId}}/follow" } }
+      ]
+    },
+    {
+      "name": "Albums and Tracks",
+      "item": [
+        { "name": "List Albums", "request": { "method": "GET", "url": "{{baseUrl}}/api/albums?artistId={{artistId}}" } },
+        { "name": "Create Album", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/albums", "body": { "mode": "raw", "raw": "{\n  \"title\": \"First Light\",\n  \"artistId\": {{artistId}}\n}" } } },
+        { "name": "Create Album With Cover Upload", "request": { "method": "POST", "url": "{{baseUrl}}/api/albums/upload", "body": { "mode": "formdata", "formdata": [{ "key": "title", "value": "Covered Album", "type": "text" }, { "key": "artistId", "value": "{{artistId}}", "type": "text" }, { "key": "cover", "type": "file", "src": "" }] } } },
+        { "name": "Get Album", "request": { "method": "GET", "url": "{{baseUrl}}/api/albums/{{albumId}}" } },
+        { "name": "Update Album", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/albums/{{albumId}}", "body": { "mode": "raw", "raw": "{\n  \"title\": \"First Light Deluxe\",\n  \"artistId\": {{artistId}}\n}" } } },
+        { "name": "Delete Album", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/albums/{{albumId}}" } },
+        { "name": "List Tracks", "request": { "method": "GET", "url": "{{baseUrl}}/api/tracks?cursor=0&limit=20&q=" } },
+        { "name": "Create Track JSON", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/tracks", "body": { "mode": "raw", "raw": "{\n  \"title\": \"Night Drive\",\n  \"artist\": \"Demo Artist\",\n  \"artistId\": {{artistId}},\n  \"albumId\": {{albumId}},\n  \"genre\": \"Electronic\"\n}" } } },
+        { "name": "Upload Track Audio Cover", "request": { "method": "POST", "url": "{{baseUrl}}/api/tracks/upload", "body": { "mode": "formdata", "formdata": [{ "key": "title", "value": "Uploaded Single", "type": "text" }, { "key": "artistId", "value": "{{artistId}}", "type": "text" }, { "key": "albumId", "value": "{{albumId}}", "type": "text" }, { "key": "genre", "value": "Pop", "type": "text" }, { "key": "audio", "type": "file", "src": "" }, { "key": "cover", "type": "file", "src": "" }] } } },
+        { "name": "Get Track", "request": { "method": "GET", "url": "{{baseUrl}}/api/tracks/{{trackId}}" } },
+        { "name": "Replace Track Files", "request": { "method": "PUT", "url": "{{baseUrl}}/api/tracks/{{trackId}}/files", "body": { "mode": "formdata", "formdata": [{ "key": "title", "value": "Updated Track", "type": "text" }, { "key": "audio", "type": "file", "src": "" }, { "key": "cover", "type": "file", "src": "" }] } } },
+        { "name": "Delete Track", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/tracks/{{trackId}}" } }
+      ]
+    },
+    {
+      "name": "Posts Social Playlists History",
+      "item": [
+        { "name": "Create Post JSON", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/posts", "body": { "mode": "raw", "raw": "{\n  \"content\": \"Listening to a new track\",\n  \"trackId\": {{trackId}}\n}" } } },
+        { "name": "Create Post With Image Upload", "request": { "method": "POST", "url": "{{baseUrl}}/api/posts/upload", "body": { "mode": "formdata", "formdata": [{ "key": "content", "value": "Post with uploaded image", "type": "text" }, { "key": "trackId", "value": "{{trackId}}", "type": "text" }, { "key": "image", "type": "file", "src": "" }] } } },
+        { "name": "List Posts", "request": { "method": "GET", "url": "{{baseUrl}}/api/posts" } },
+        { "name": "Get Post", "request": { "method": "GET", "url": "{{baseUrl}}/api/posts/{{postId}}" } },
+        { "name": "Update Post", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/posts/{{postId}}", "body": { "mode": "raw", "raw": "{\n  \"content\": \"Edited post content\",\n  \"trackId\": {{trackId}}\n}" } } },
+        { "name": "Delete Post", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/posts/{{postId}}" } },
+        { "name": "Create Comment", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/posts/{{postId}}/comments", "body": { "mode": "raw", "raw": "{\n  \"content\": \"Great recommendation\"\n}" } } },
+        { "name": "List Suggested People USER Only", "request": { "method": "GET", "url": "{{baseUrl}}/api/social/suggestions" } },
+        { "name": "Create Playlist", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/playlists", "body": { "mode": "raw", "raw": "{\n  \"name\": \"Defense Playlist\"\n}" } } },
+        { "name": "List Playlists", "request": { "method": "GET", "url": "{{baseUrl}}/api/playlists" } },
+        { "name": "Record Play", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/history/play", "body": { "mode": "raw", "raw": "{\n  \"trackId\": {{trackId}}\n}" } } },
+        { "name": "Stats", "request": { "method": "GET", "url": "{{baseUrl}}/api/history/stats" } }
+      ]
+    }
+  ]
+}
